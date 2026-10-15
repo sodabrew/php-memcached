@@ -143,6 +143,15 @@ http://pear.php.net/dtd/package-2.0.xsd">
     <file role='test' name='types_msgpack_multi.phpt'/>
     <file role='test' name='types_php.phpt'/>
     <file role='test' name='types_php_multi.phpt'/>
+    <file role='test' name='types_phpser.phpt'/>
+    <file role='test' name='types_phpser_keyed.phpt'/>
+    <file role='test' name='phpser.inc'/>
+    <file role='test' name='phpser_keyed.phpt'/>
+    <file role='test' name='phpser_keyed_attack.phpt'/>
+    <file role='test' name='phpser_keyed_incr_initial.phpt'/>
+    <file role='test' name='phpser_keyed_multi.phpt'/>
+    <file role='test' name='phpser_short_key.phpt'/>
+    <file role='test' name='phpser_unkeyed.phpt'/>
     <file role='test' name='undefined_set.phpt'/>
     <file role='test' name='vbucket.phpt'/>
     <file role='test' name='vbucket_error_7.phpt'/>

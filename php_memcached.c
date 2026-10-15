@@ -59,6 +59,16 @@
 # include "ext/msgpack/php_msgpack.h"
 #endif
 
+#ifdef HAVE_MEMCACHED_PHPSER
+# include "ext/standard/php_versioning.h"
+#ifdef PHP_WIN32
+# include "php_phpser_api.h"
+#else
+# include "ext/phpser/php_phpser_api.h"
+#endif
+# define MEMC_PHPSER_CONTEXT "memcached"
+#endif
+
 # include "ext/spl/spl_exceptions.h"
 
 static int le_memc;
@@ -109,6 +119,7 @@ static int php_memc_list_entry(void) {
 #define MEMC_VAL_IS_IGBINARY   5
 #define MEMC_VAL_IS_JSON       6
 #define MEMC_VAL_IS_MSGPACK    7
+#define MEMC_VAL_IS_PHPSER     8
 
 #define MEMC_VAL_COMPRESSED          (1<<0)
 #define MEMC_VAL_COMPRESSION_ZLIB    (1<<1)
@@ -336,6 +347,10 @@ static PHP_INI_MH(OnUpdateSerializer)
 	} else if (!strcmp(ZSTR_VAL(new_value), "msgpack")) {
 		MEMC_G(serializer_type) = SERIALIZER_MSGPACK;
 #endif // msgpack
+#ifdef HAVE_MEMCACHED_PHPSER
+	} else if (!strcmp(ZSTR_VAL(new_value), "phpser")) {
+		MEMC_G(serializer_type) = SERIALIZER_PHPSER;
+#endif // phpser
 	} else {
 		return FAILURE;
 	}
@@ -1027,6 +1042,25 @@ zend_bool s_serialize_value (php_memc_serializer_type serializer, zval *value, s
 #endif
 
 		/*
+			phpser serialization
+		*/
+#ifdef HAVE_MEMCACHED_PHPSER
+		case SERIALIZER_PHPSER:
+		{
+			zend_string *encoded;
+
+			/* phpser raises a warning or an exception on failure */
+			if (phpser_api_serialize(value, MEMC_PHPSER_CONTEXT, sizeof(MEMC_PHPSER_CONTEXT) - 1, &encoded) != PHPSER_API_OK) {
+				return 0;
+			}
+			smart_str_append(buf, encoded);
+			zend_string_release(encoded);
+			MEMC_VAL_SET_TYPE(*flags, MEMC_VAL_IS_PHPSER);
+		}
+			break;
+#endif
+
+		/*
 			JSON serialization
 		*/
 #ifdef HAVE_JSON_API
@@ -1080,6 +1114,18 @@ zend_bool s_serialize_value (php_memc_serializer_type serializer, zval *value, s
 }
 
 static
+zend_string *s_serialize_payload(php_memc_serializer_type serializer, zval *value, uint32_t *flags)
+{
+	smart_str buffer = {0};
+
+	if (!s_serialize_value (serializer, value, &buffer, flags)) {
+		smart_str_free(&buffer);
+		return NULL;
+	}
+	return buffer.s;
+}
+
+static
 zend_string *s_zval_to_payload(php_memc_object_t *intern, zval *value, uint32_t *flags)
 {
 	zend_string *payload;
@@ -1128,16 +1174,12 @@ zend_string *s_zval_to_payload(php_memc_object_t *intern, zval *value, uint32_t 
 			break;
 
 		default:
-		{
-			smart_str buffer = {0};
-
-			if (!s_serialize_value (memc_user_data->serializer, value, &buffer, flags)) {
-				smart_str_free(&buffer);
-				return NULL;
-			}
-			payload = buffer.s;
-		}
+			payload = s_serialize_payload(memc_user_data->serializer, value, flags);
 			break;
+	}
+
+	if (!payload) {
+		return NULL;
 	}
 
 	/* turn off compression for values below the threshold */
@@ -3197,6 +3239,12 @@ int php_memc_set_option(php_memc_object_t *intern, long option, zval *value)
 				memc_user_data->serializer = SERIALIZER_MSGPACK;
 			} else
 #endif
+			/* phpser serializer */
+#ifdef HAVE_MEMCACHED_PHPSER
+			if (lval == SERIALIZER_PHPSER) {
+				memc_user_data->serializer = SERIALIZER_PHPSER;
+			} else
+#endif
 			/* php serializer */
 			if (lval == SERIALIZER_PHP) {
 				memc_user_data->serializer = SERIALIZER_PHP;
@@ -3836,6 +3884,26 @@ zend_bool s_unserialize_value (memcached_st *memc, int val_type, zend_string *pa
 #endif
 			break;
 
+		case MEMC_VAL_IS_PHPSER:
+#ifdef HAVE_MEMCACHED_PHPSER
+		{
+			int rc = phpser_api_unserialize(ZSTR_VAL(payload), ZSTR_LEN(payload), MEMC_PHPSER_CONTEXT, sizeof(MEMC_PHPSER_CONTEXT) - 1, return_value);
+
+			if (rc != PHPSER_API_OK) {
+				ZVAL_FALSE(return_value);
+				if (rc == PHPSER_API_ERR && !EG(exception)) {
+					php_error_docref(NULL, E_WARNING, "could not unserialize value with phpser");
+				}
+				return 0;
+			}
+		}
+#else
+			ZVAL_FALSE(return_value);
+			php_error_docref(NULL, E_WARNING, "could not unserialize value, no phpser support");
+			return 0;
+#endif
+			break;
+
 		case MEMC_VAL_IS_JSON:
 #ifdef HAVE_JSON_API
 		{
@@ -3924,6 +3992,7 @@ zend_bool s_memcached_result_to_zval(memcached_st *memc, memcached_result_st *re
 		case MEMC_VAL_IS_IGBINARY:
 		case MEMC_VAL_IS_JSON:
 		case MEMC_VAL_IS_MSGPACK:
+		case MEMC_VAL_IS_PHPSER:
 			retval = s_unserialize_value (memc, MEMC_VAL_GET_TYPE(flags), data, return_value);
 			break;
 
@@ -4066,6 +4135,9 @@ static const zend_module_dep memcached_deps[] = {
 #ifdef HAVE_MEMCACHED_MSGPACK
 	ZEND_MOD_REQUIRED("msgpack")
 #endif
+#ifdef HAVE_MEMCACHED_PHPSER
+	ZEND_MOD_REQUIRED("phpser")
+#endif
 	ZEND_MOD_REQUIRED("spl")
 	ZEND_MOD_END
 };
@@ -4194,6 +4266,15 @@ static void php_memc_register_constants(INIT_FUNC_ARGS)
 	REGISTER_MEMC_CLASS_CONST_BOOL(HAVE_MSGPACK, 1);
 #else
 	REGISTER_MEMC_CLASS_CONST_BOOL(HAVE_MSGPACK, 0);
+#endif
+
+	/*
+	 * Indicate whether phpser serializer is available
+	 */
+#ifdef HAVE_MEMCACHED_PHPSER
+	REGISTER_MEMC_CLASS_CONST_BOOL(HAVE_PHPSER, 1);
+#else
+	REGISTER_MEMC_CLASS_CONST_BOOL(HAVE_PHPSER, 0);
 #endif
 
 	/*
@@ -4343,6 +4424,7 @@ static void php_memc_register_constants(INIT_FUNC_ARGS)
 	REGISTER_MEMC_CLASS_CONST_LONG(SERIALIZER_JSON,       SERIALIZER_JSON);
 	REGISTER_MEMC_CLASS_CONST_LONG(SERIALIZER_JSON_ARRAY, SERIALIZER_JSON_ARRAY);
 	REGISTER_MEMC_CLASS_CONST_LONG(SERIALIZER_MSGPACK,    SERIALIZER_MSGPACK);
+	REGISTER_MEMC_CLASS_CONST_LONG(SERIALIZER_PHPSER,     SERIALIZER_PHPSER);
 
 	/*
 	 * Compression types
@@ -4407,10 +4489,42 @@ static void php_memc_register_constants(INIT_FUNC_ARGS)
 }
 /* }}} */
 
+#ifdef HAVE_MEMCACHED_PHPSER
+/* phpser_api_version() does not exist before phpser 0.9.0, so check the
+ * module version before calling into the API. */
+static
+int php_memc_check_phpser(void)
+{
+	const char *version = zend_get_module_version("phpser");
+
+	if (version == NULL || php_version_compare(version, "0.9.0") < 0) {
+		php_error_docref(NULL, E_CORE_WARNING,
+			"Memcached::SERIALIZER_PHPSER requires phpser 0.9.0 or later, found %s",
+			version ? version : "none");
+		return FAILURE;
+	}
+
+	if (phpser_api_version() != PHPSER_API_VERSION) {
+		php_error_docref(NULL, E_CORE_WARNING,
+			"Memcached::SERIALIZER_PHPSER requires phpser API version %d, found %u",
+			PHPSER_API_VERSION, phpser_api_version());
+		return FAILURE;
+	}
+
+	return SUCCESS;
+}
+#endif
+
 /* {{{ PHP_MINIT_FUNCTION */
 PHP_MINIT_FUNCTION(memcached)
 {
 	zend_class_entry ce;
+
+#ifdef HAVE_MEMCACHED_PHPSER
+	if (php_memc_check_phpser() == FAILURE) {
+		return FAILURE;
+	}
+#endif
 
 	memcpy(&memcached_object_handlers, zend_get_std_object_handlers(), sizeof(zend_object_handlers));
 	memcached_object_handlers.offset    = offsetof(php_memc_object_t, zo);
@@ -4513,6 +4627,12 @@ PHP_MINFO_FUNCTION(memcached)
 	php_info_print_table_row(2, "msgpack support", "yes");
 #else
 	php_info_print_table_row(2, "msgpack support", "no");
+#endif
+
+#ifdef HAVE_MEMCACHED_PHPSER
+	php_info_print_table_row(2, "phpser support", "yes");
+#else
+	php_info_print_table_row(2, "phpser support", "no");
 #endif
 
 #ifdef HAVE_ZSTD_H

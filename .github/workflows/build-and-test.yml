@@ -27,7 +27,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install cmake memcached libsasl2-dev sasl2-bin zlib1g-dev
+          sudo apt-get install cmake memcached libsasl2-dev sasl2-bin zlib1g-dev libzstd-dev
       - name: Install libmemcached-dev
         run: sudo apt-get install libmemcached-dev
       - name: Start memcached daemons
@@ -58,7 +58,8 @@ jobs:
             --enable-memcached-sasl \
             --enable-memcached-json \
             --enable-memcached-msgpack \
-            --enable-memcached-igbinary
+            --enable-memcached-igbinary \
+            --with-zstd
           make
           sudo make install
       - name: Create test configuration
@@ -78,7 +79,8 @@ jobs:
         run: |
           export NO_INTERACTION=1
           export REPORT_EXIT_STATUS=1
-          export TEST_PHP_EXECUTABLE=$(which php)
+          TEST_PHP_EXECUTABLE=$(which php)
+          export TEST_PHP_EXECUTABLE
 
           # We have one xfail test, we run it separately
           php run-tests.php --show-diff -d extension=modules/memcached.so ./tests/expire.phpt

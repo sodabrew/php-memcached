@@ -38,8 +38,6 @@
 #include <zlib.h>
 
 #ifdef HAVE_ZSTD_H
-/* ZSTD_findFrameCompressedSize was exported but experimental in zstd 1.3. */
-#define ZSTD_STATIC_LINKING_ONLY
 #include <zstd.h>
 #endif
 

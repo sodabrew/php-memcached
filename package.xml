@@ -39,9 +39,9 @@ http://pear.php.net/dtd/package-2.0.xsd">
   <email>mike@php.net</email>
   <active>yes</active>
  </lead>
- <date>2025-10-13</date>
+ <date>2026-12-15</date>
  <version>
-  <release>3.4.0</release>
+  <release>3.4.1</release>
   <api>3.4.0</api>
  </version>
  <stability>
@@ -50,7 +50,10 @@ http://pear.php.net/dtd/package-2.0.xsd">
  </stability>
  <license uri="http://www.php.net/license">PHP</license>
  <notes>
--
+- Support PHP 8.6 (#580).
+- Expose --with-zstd when installing via PECL (#579).
+- Report payload failure when deferred PHP unserialization throws.
+- Run shared-cache tests sequentially (#581) and fix strict prototype warnings (#582).
  </notes>
  <contents>
   <dir name="/">
@@ -80,6 +83,7 @@ http://pear.php.net/dtd/package-2.0.xsd">
    <file role='src' name='fastlz/fastlz.c'/>
    <file role='src' name='fastlz/fastlz.h'/>
    <dir name="tests">
+    <file role='test' name='CONFLICTS'/>
     <file role='test' name='skipif.inc'/>
     <file role='test' name='001.phpt'/>
     <file role='test' name='version.phpt'/>
@@ -180,6 +184,42 @@ http://pear.php.net/dtd/package-2.0.xsd">
     <file role='test' name='stats_hang.phpt'/>
     <file role='test' name='default_behavior.phpt'/>
     <file role='test' name='reset_keyprefix.phpt'/>
+    <file role='test' name='add_bykey.phpt'/>
+    <file role='test' name='addserver_unixdomain.phpt'/>
+    <file role='test' name='append_bykey.phpt'/>
+    <file role='test' name='cas_bykey.phpt'/>
+    <file role='test' name='cas_e2big.phpt'/>
+    <file role='test' name='cas_invalid_key.phpt'/>
+    <file role='test' name='delete_bykey.phpt'/>
+    <file role='test' name='deletemulti_nonstringkeys.phpt'/>
+    <file role='test' name='fetch.phpt'/>
+    <file role='test' name='fetch_badunserialize.phpt'/>
+    <file role='test' name='fetchall_badunserialize.phpt'/>
+    <file role='test' name='get.phpt'/>
+    <file role='test' name='get_bykey.phpt'/>
+    <file role='test' name='get_bykey_cas.phpt'/>
+    <file role='test' name='getdelayed_badserver.phpt'/>
+    <file role='test' name='getdelayed_badunserialize.phpt'/>
+    <file role='test' name='getdelayed_bykey.phpt'/>
+    <file role='test' name='getdelayed_bykey_cas.phpt'/>
+    <file role='test' name='getdelayed_nonstring_keys.phpt'/>
+    <file role='test' name='getmulti_badserver.phpt'/>
+    <file role='test' name='getmulti_badunserialize.phpt'/>
+    <file role='test' name='getmulti_bykey.phpt'/>
+    <file role='test' name='getmulti_empty.phpt'/>
+    <file role='test' name='getmulti_partial_error.phpt'/>
+    <file role='test' name='getversion.phpt'/>
+    <file role='test' name='locale_float.phpt'/>
+    <file role='test' name='moduleinfo.phpt'/>
+    <file role='test' name='prepend_bykey.phpt'/>
+    <file role='test' name='replace_bykey.phpt'/>
+    <file role='test' name='set_bykey.phpt'/>
+    <file role='test' name='set_comp_below_factor.phpt'/>
+    <file role='test' name='set_default_serializer.phpt'/>
+    <file role='test' name='set_invalid_serializer.phpt'/>
+    <file role='test' name='set_large_e2big.phpt'/>
+    <file role='test' name='setget_zero_factor.phpt'/>
+    <file role='test' name='setmulti_bykey.phpt'/>
 	<file role='test' name='session_lock-php71.phpt'/>
 	<file role='test' name='server.inc'/>
 	<file role='test' name='server.php'/>
@@ -222,6 +262,24 @@ http://pear.php.net/dtd/package-2.0.xsd">
   <configureoption name="enable-memcached-session"  prompt="enable sessions"            default="yes"/>
  </extsrcrelease>
  <changelog>
+  <release>
+   <date>2026-12-15</date>
+   <version>
+    <release>3.4.1</release>
+    <api>3.4.0</api>
+   </version>
+   <stability>
+    <release>stable</release>
+    <api>stable</api>
+   </stability>
+   <license uri="http://www.php.net/license">PHP</license>
+   <notes>
+- Support PHP 8.6 (#580).
+- Expose --with-zstd when installing via PECL (#579).
+- Report payload failure when deferred PHP unserialization throws.
+- Run shared-cache tests sequentially (#581) and fix strict prototype warnings (#582).
+   </notes>
+  </release>
   <release>
    <date>2025-10-12</date>
    <version>

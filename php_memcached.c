@@ -3809,7 +3809,14 @@ zend_bool s_unserialize_value (memcached_st *memc, int val_type, zend_string *pa
 				php_error_docref(NULL, E_WARNING, "could not unserialize value");
 				return 0;
 			}
+			/* Deferred __wakeup and __unserialize callbacks run during teardown. */
 			PHP_VAR_UNSERIALIZE_DESTROY(var_hash);
+			if (EG(exception)) {
+				zval_ptr_dtor(return_value);
+				ZVAL_FALSE(return_value);
+				php_error_docref(NULL, E_WARNING, "could not unserialize value");
+				return 0;
+			}
 		}
 			break;
 

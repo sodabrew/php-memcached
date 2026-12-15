@@ -79,8 +79,7 @@ jobs:
         run: |
           export NO_INTERACTION=1
           export REPORT_EXIT_STATUS=1
-          TEST_PHP_EXECUTABLE=$(which php)
-          export TEST_PHP_EXECUTABLE
+          export TEST_PHP_EXECUTABLE=$(which php)
 
           # We have one xfail test, we run it separately
           php run-tests.php --show-diff -d extension=modules/memcached.so ./tests/expire.phpt

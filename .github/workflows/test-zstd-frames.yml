@@ -1,0 +1,89 @@
+name: Test zstd frames
+on: [push, pull_request]
+
+jobs:
+  libmemcached:
+    runs-on: ubuntu-latest
+    env:
+      LIBMEMCACHED_REF: 54f10c82412b5ff6f8a7996573780d35c25b2ddb
+      CMAKE_ARGS: -DCMAKE_BUILD_TYPE=Release -DENABLE_SASL=ON -DCMAKE_INSTALL_PREFIX=/tmp/libmemcached -DCMAKE_INSTALL_LIBDIR=lib
+    steps:
+      - name: Identify build environment
+        id: toolchain
+        run: echo "id=$ImageOS-gcc-$(g++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: libmemcached.tar.gz
+          key: libmemcached-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ env.LIBMEMCACHED_REF }}-${{ env.CMAKE_ARGS }}
+      - uses: actions/checkout@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: awesomized/libmemcached
+          ref: ${{ env.LIBMEMCACHED_REF }}
+      - name: Build libmemcached-awesome 1.2.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install bison flex libsasl2-dev
+          read -ra options <<< "$CMAKE_ARGS"
+          cmake -S . -B build "${options[@]}"
+          cmake --build build --parallel 4
+          cmake --install build
+          tar -C /tmp -czf libmemcached.tar.gz libmemcached
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zstd-libmemcached
+          path: libmemcached.tar.gz
+
+  test:
+    needs: libmemcached
+    runs-on: ubuntu-latest
+    env:
+      LD_LIBRARY_PATH: /tmp/libmemcached/lib
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.6']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: none
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install memcached libsasl2-dev libzstd-dev zlib1g-dev
+      - uses: actions/download-artifact@v8
+        with:
+          name: zstd-libmemcached
+      - run: tar -C /tmp -xzf libmemcached.tar.gz
+      - name: Build extension with zstd
+        run: |
+          phpize
+          ./configure --with-libmemcached-dir=/tmp/libmemcached --with-zstd
+          make --jobs=2
+          php -n -d extension=modules/memcached.so --ri memcached | grep -Fx 'libmemcached-awesome version => 1.2.0'
+          php -n -d extension=modules/memcached.so --ri memcached | grep -Fx 'zstd support => yes'
+      - name: Test compressed lengths and concatenated frames
+        run: |
+          memcached -d -l 127.0.0.1 -p 11211
+          php -n <<'PHP'
+          <?php
+          for ($i = 0; $i < 50; $i++) {
+            if ($fp = @fsockopen("127.0.0.1", 11211)) {
+              fclose($fp);
+              exit(0);
+            }
+            usleep(100000);
+          }
+          exit(1);
+          PHP
+          export NO_INTERACTION=1 REPORT_EXIT_STATUS=1
+          TEST_PHP_EXECUTABLE=$(command -v php)
+          export TEST_PHP_EXECUTABLE
+          php -n run-tests.php -n -j1 --show-diff -d extension=modules/memcached.so \
+            tests/compression_length_header.phpt \
+            tests/compression_length_header_zstd.phpt \
+            tests/compression_zstd_frames.phpt

@@ -38,6 +38,8 @@
 #include <zlib.h>
 
 #ifdef HAVE_ZSTD_H
+/* ZSTD_findFrameCompressedSize was exported but experimental in zstd 1.3. */
+#define ZSTD_STATIC_LINKING_ONLY
 #include <zstd.h>
 #endif
 
@@ -3777,14 +3779,38 @@ zend_string *s_decompress_value (const char *payload, size_t payload_len, uint32
 
 #ifdef HAVE_ZSTD_H
 	if (is_zstd) {
-		unsigned long long frame_length = ZSTD_getFrameContentSize(payload, payload_len);
-		if (frame_length == ZSTD_CONTENTSIZE_ERROR) {
-			php_error_docref(NULL, E_WARNING, "value was not compressed by zstd");
-			return NULL;
-		} else if (frame_length == ZSTD_CONTENTSIZE_UNKNOWN) {
-			php_error_docref(NULL, E_WARNING, "zstd streaming decompression not supported");
-			return NULL;
-		} else if (frame_length != stored_length) {
+		const char *frame = payload;
+		size_t remaining = payload_len;
+		unsigned long long total_length = 0;
+
+		while (remaining > 0) {
+			unsigned long long frame_length = ZSTD_getFrameContentSize(frame, remaining);
+			size_t frame_size;
+
+			if (frame_length == ZSTD_CONTENTSIZE_ERROR) {
+				php_error_docref(NULL, E_WARNING, "value was not compressed by zstd");
+				return NULL;
+			} else if (frame_length == ZSTD_CONTENTSIZE_UNKNOWN) {
+				php_error_docref(NULL, E_WARNING, "zstd streaming decompression not supported");
+				return NULL;
+			}
+
+			frame_size = ZSTD_findFrameCompressedSize(frame, remaining);
+			if (ZSTD_isError(frame_size)) {
+				php_error_docref(NULL, E_WARNING, "could not decompress value");
+				return NULL;
+			}
+			if (frame_length > stored_length - total_length) {
+				php_error_docref(NULL, E_WARNING, "could not decompress value: stored length does not match the compressed data");
+				return NULL;
+			}
+
+			total_length += frame_length;
+			frame += frame_size;
+			remaining -= frame_size;
+		}
+
+		if (total_length != stored_length) {
 			php_error_docref(NULL, E_WARNING, "could not decompress value: stored length does not match the compressed data");
 			return NULL;
 		}

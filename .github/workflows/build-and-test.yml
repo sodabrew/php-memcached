@@ -65,7 +65,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install memcached libsasl2-dev sasl2-bin zlib1g-dev
+          sudo apt-get install memcached libsasl2-dev sasl2-bin zlib1g-dev libzstd-dev
       - uses: actions/download-artifact@v8
         with:
           name: libmemcached
@@ -100,7 +100,8 @@ jobs:
             --enable-memcached-sasl \
             --enable-memcached-json \
             --enable-memcached-msgpack \
-            --enable-memcached-igbinary
+            --enable-memcached-igbinary \
+            --with-zstd
       - name: Check generated arginfo
         if: matrix.php == '8.6'
         run: |

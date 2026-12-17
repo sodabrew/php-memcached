@@ -350,6 +350,20 @@ if test "$PHP_MEMCACHED" != "no"; then
 
     if test "$PHP_ZSTD" != "no"; then
       AC_CHECK_HEADERS([zstd.h], [ac_cv_have_zstd="yes"], [ac_cv_have_zstd="no"])
+      if test "$ac_cv_have_zstd" != "yes"; then
+        AC_MSG_ERROR([zstd headers not found])
+      fi
+
+      AC_MSG_CHECKING([for zstd >= 1.4.0])
+      AC_COMPILE_IFELSE(
+        [AC_LANG_PROGRAM([[#include <zstd.h>
+#if ZSTD_VERSION_NUMBER < 10400
+#error zstd 1.4.0 or newer is required
+#endif]], [[]])],
+        [AC_MSG_RESULT([yes])],
+        [AC_MSG_ERROR([zstd 1.4.0 or newer is required])]
+      )
+
       PHP_CHECK_LIBRARY(zstd, ZSTD_compress,
           [PHP_ADD_LIBRARY(zstd, 1, MEMCACHED_SHARED_LIBADD)],
           [AC_MSG_ERROR(zstd library not found)])

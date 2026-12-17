@@ -1956,6 +1956,8 @@ static void php_memc_setMulti_impl(INTERNAL_FUNCTION_PARAMETERS, zend_bool by_ke
 	zend_string *skey;
 	zend_ulong num_key;
 	int tmp_len = 0;
+	int failed_rescode = MEMCACHED_SUCCESS;
+	int failed_errno = 0;
 	MEMC_METHOD_INIT_VARS;
 
 	if (by_key) {
@@ -1991,14 +1993,21 @@ static void php_memc_setMulti_impl(INTERNAL_FUNCTION_PARAMETERS, zend_bool by_ke
 			str_key = zend_string_init(tmp_key, tmp_len, 0);
 		}
 
-		/* If this failed to write a value, intern stores the error for the return value */
-		s_memc_write_zval (intern, MEMC_OP_SET, server_key, str_key, value, expiration);
+		/* A later successful write overwrites the status, so keep the last failure */
+		if (!s_memc_write_zval (intern, MEMC_OP_SET, server_key, str_key, value, expiration)) {
+			failed_rescode = intern->rescode;
+			failed_errno = intern->memc_errno;
+		}
 
 		if (!skey) {
 			zend_string_release (str_key);
 		}
 
 	} ZEND_HASH_FOREACH_END();
+
+	if (failed_rescode != MEMCACHED_SUCCESS) {
+		s_memc_set_status(intern, failed_rescode, failed_errno);
+	}
 
 	RETURN_BOOL(!s_memc_status_has_error(intern));
 }

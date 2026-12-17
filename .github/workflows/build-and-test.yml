@@ -90,17 +90,33 @@ jobs:
 
           # Run memcached on port 11212 with SASL support
           memcached -S -d -p 11212
+      - name: Install phpser
+        if: contains(fromJSON('["8.2", "8.3", "8.4", "8.5", "8.6"]'), matrix.php)
+        env:
+          PHPSER_REF: 0.11.0
+        run: |
+          git clone --depth 1 --branch "$PHPSER_REF" https://github.com/iliaal/phpser /tmp/phpser
+          cd /tmp/phpser
+          phpize
+          ./configure --enable-phpser
+          make
+          sudo make install
+          # phpser must load before memcached, which tests load with -d extension.
+          echo extension=phpser | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/20-phpser.ini"
+          echo "PHPSER_CONFIGURE=--enable-memcached-phpser" >> "$GITHUB_ENV"
       - name: Configure extension
         run: |
           phpize
           # PHP 7.2-7.3 use $SED before detecting it when adding a custom include path.
+          # shellcheck disable=SC2086
           SED="sed" ./configure \
             --with-libmemcached-dir=/tmp/libmemcached \
             --enable-memcached-protocol=no \
             --enable-memcached-sasl \
             --enable-memcached-json \
             --enable-memcached-msgpack \
-            --enable-memcached-igbinary
+            --enable-memcached-igbinary \
+            $PHPSER_CONFIGURE
       - name: Check generated arginfo
         if: matrix.php == '8.6'
         run: |

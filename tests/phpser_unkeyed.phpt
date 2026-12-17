@@ -7,6 +7,7 @@ if (!Memcached::HAVE_PHPSER) print "skip phpser not enabled";
 ?>
 --INI--
 memcached.serializer=phpser
+phpser.key=
 --FILE--
 <?php
 include dirname(__FILE__) . '/config.inc';

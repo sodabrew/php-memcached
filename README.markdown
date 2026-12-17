@@ -79,8 +79,10 @@ natively.
 
 When `phpser.key` is set to a key of at least 32 bytes, values are HMAC-signed
 for the `memcached` context and verified before decoding, so a client that can
-write to the memcached servers cannot make the reader instantiate objects.
-In this mode:
+write to the memcached servers but does not have the key cannot make the reader
+decode data that a keyholder did not sign. The signature does not cover the
+item's key or age, so such a client can still copy a signed value to another
+key or restore an older one. In this mode:
 
 * Strings, booleans, null, arrays, and objects are stored as signed phpser
   values. Integers and floats stay native, so `increment()` and `decrement()`

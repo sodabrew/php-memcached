@@ -31,6 +31,9 @@ show('set bool', $m->set('b', true), $m, $warnings);
 show('set long', $m->set('l', 5), $m, $warnings);
 show('get long', $m->get('l'), $m, $warnings);
 show('increment', $m->increment('l'), $m, $warnings);
+show('setMulti string first', $m->setMulti(array('ms' => 'value', 'ml' => 5)), $m, $warnings);
+show('setMulti string last', $m->setMulti(array('ml' => 5, 'ms' => 'value')), $m, $warnings);
+show('setMultiByKey string first', $m->setMultiByKey('sk', array('ms' => 'value', 'ml' => 5)), $m, $warnings);
 
 phpser_raw_set('unsigned', MEMC_TEST_IS_PHPSER, phpser_serialize(array('forged')));
 phpser_raw_set('signed_short', MEMC_TEST_IS_PHPSER, phpser_forge_signed(array('forged'), 'too-short'));
@@ -54,6 +57,9 @@ set bool: false rc=-1001 ["phpser.key must be at least 32 bytes; keyed value rej
 set long: true rc=0 []
 get long: 5 rc=0 []
 increment: 6 rc=0 []
+setMulti string first: false rc=-1001 ["phpser.key must be at least 32 bytes; keyed value rejected"]
+setMulti string last: false rc=-1001 ["phpser.key must be at least 32 bytes; keyed value rejected"]
+setMultiByKey string first: false rc=-1001 ["phpser.key must be at least 32 bytes; keyed value rejected"]
 get unsigned: false rc=19 ["phpser.key must be at least 32 bytes; keyed value rejected"]
 get signed with short key: false rc=19 ["phpser.key must be at least 32 bytes; keyed value rejected"]
 get serialized: false rc=19 ["could not unserialize value: phpser.key is set and the value is not signed phpser"]
